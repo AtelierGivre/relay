@@ -146,9 +146,13 @@ export function searchThreads(threads, query) {
   const q = query.trim().toLowerCase();
   if (!q) return threads;
   return threads.filter((t) => {
-    const last = t.messages[t.messages.length - 1];
-    return `${t.subject} ${last.from.name} ${last.from.email} ${last.body} ${t.ai.summary}`
-      .toLowerCase()
-      .includes(q);
+    const haystack = [
+      t.subject,
+      t.ai?.summary || '',
+      ...(t.messages || []).flatMap((m) => [m.from?.name || '', m.from?.email || '', m.body || '']),
+    ]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(q);
   });
 }

@@ -126,6 +126,7 @@ export function applyClientAction(thread, type, note) {
   thread.clientAction = { type, at: new Date().toISOString(), note: note || '' };
   if (type === 'handled') {
     thread.status = 'done';
+    thread.ai = { ...thread.ai, waitingOn: null, updatedAt: new Date().toISOString() };
     thread.events.unshift({
       id: randomUUID(),
       at: new Date().toISOString(),
@@ -143,6 +144,7 @@ export function applyClientAction(thread, type, note) {
       waitingOn: 'us',
       updatedAt: new Date().toISOString(),
     };
+    thread.status = 'open';
     thread.events.unshift({
       id: randomUUID(),
       at: new Date().toISOString(),

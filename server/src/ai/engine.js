@@ -519,7 +519,7 @@ export function answerQuery(query, threads, clients, threadId) {
     };
   }
 
-  if (/waiting|what am i waiting|pending|follow(ing)? up|chase/.test(q)) {
+  if (/waiting|what am i waiting|pending|follow(ing)? up|chase|no response|haven'?t heard|stuck/.test(q)) {
     const list = active.filter((t) => t.ai.waitingOn === 'them' && t.status === 'open');
     return {
       kind: 'waiting',
@@ -577,6 +577,29 @@ export function answerQuery(query, threads, clients, threadId) {
     };
   }
 
+  if (/overdue|deadline|due soon|due date|what('?s| is) due/.test(q)) {
+    const now = Date.now();
+    const list = active
+      .map((t) => {
+        const next = (t.deadlines || [])
+          .filter((d) => new Date(d.at).getTime() > now - 36e5)
+          .sort((a, b) => new Date(a.at) - new Date(b.at))[0];
+        return next ? { thread: t, deadline: next } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => new Date(a.deadline.at) - new Date(b.deadline.at));
+    const overdue = list.filter((d) => new Date(d.deadline.at).getTime() < now);
+    return {
+      kind: 'deadlines',
+      answer: list.length
+        ? `${list.length} ${list.length === 1 ? 'thread has' : 'threads have'} a deadline${
+            overdue.length ? ` (${overdue.length} overdue)` : ''
+          }. Nearest: ${list[0].thread.subject} — ${list[0].deadline.label}.`
+        : 'No upcoming deadlines found in the inbox.',
+      threadIds: list.map((d) => d.thread.id),
+    };
+  }
+
   if (/invoice|payment|money|overdue|finance/.test(q)) {
     const list = active.filter((t) => t.ai.intent === 'invoice');
     return {
@@ -590,7 +613,7 @@ export function answerQuery(query, threads, clients, threadId) {
     };
   }
 
-  if (/important|urgent|priority|attention|needs me|my attention/.test(q)) {
+  if (/important|urgent|priority|attention|needs me|my attention|need(s)? (my )?reply|reply to|respond to|my queue|assigned to me|handle next/.test(q)) {
     const list = active.filter(
       (t) =>
         t.status === 'open' &&
@@ -608,7 +631,16 @@ export function answerQuery(query, threads, clients, threadId) {
   }
 
   const words = q.split(/\s+/).filter((w) => w.length > 2);
-  const matches = active.filter((t) => words.some((w) => `${t.subject} ${t.messages[t.messages.length - 1].body}`.toLowerCase().includes(w)));
+  const matches = active.filter((t) => {
+    const haystack = [
+      t.subject,
+      t.ai?.summary || '',
+      ...(t.messages || []).map((m) => `${m.from?.name || ''} ${m.from?.email || ''} ${m.body || ''}`),
+    ]
+      .join(' ')
+      .toLowerCase();
+    return words.some((w) => haystack.includes(w));
+  });
   return {
     kind: 'search',
     answer: matches.length

@@ -148,6 +148,16 @@ export function patchThread(id, patch = {}) {
   }
   if (status !== undefined) {
     thread.status = status;
+    if (status === 'done') {
+      thread.ai = { ...thread.ai, waitingOn: null, updatedAt: new Date().toISOString() };
+    } else if (status === 'open' && thread.ai?.classification && !['none', 'review'].includes(thread.ai.classification)) {
+      const last = thread.messages[thread.messages.length - 1];
+      thread.ai = {
+        ...thread.ai,
+        waitingOn: last?.direction === 'out' ? 'them' : 'us',
+        updatedAt: new Date().toISOString(),
+      };
+    }
     thread.events.unshift({
       id: globalThis.crypto.randomUUID(),
       at: new Date().toISOString(),
